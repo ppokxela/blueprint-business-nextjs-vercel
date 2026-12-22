@@ -12,6 +12,7 @@ import {
 } from 'pure-parse'
 import { notFound } from 'next/navigation'
 import { getStoryblokApi } from '@/lib/storyblok'
+import { getDraftToken } from '@/lib/previewToken'
 import { StoryblokStory } from '@storyblok/react/rsc'
 // Parsing: uncomment the lines below to perform runtime validation of the story content
 // import { parseContent } from '@/content'
@@ -39,10 +40,18 @@ const getStory = async (
 ) => {
   const client = getStoryblokApi()
 
+  // In production the default token is public, so drafts are only loaded with the
+  // server-only preview token, and only for requests signed by the Visual Editor.
+  const draftToken = getDraftToken(bridgeSearchParams)
+  const canLoadDraft =
+    bridgeSearchParams.version === 'draft' &&
+    (draftToken !== undefined || !process.env.STORYBLOK_PREVIEW_TOKEN)
+
   return await client
     .get(`cdn/stories/${getStoryPath(slugs, bridgeSearchParams)}`, {
       resolve_relations: resolveRelations,
-      version: bridgeSearchParams.version,
+      version: canLoadDraft ? 'draft' : 'published',
+      ...(draftToken ? { token: draftToken } : {}),
       // To support internationalization in production, you'll want to adjust this;
       //  for example, by parsing the language code from the path.
       language:
